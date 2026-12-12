@@ -69,22 +69,23 @@ Each pipeline writes `sample_NNNNN/` directories containing:
 ```bash
 ccp4-python generate_protein.py --submit --nsamples 1000 \
     --outdir data/data_protein_v4_s0 \
-    --n-altlocs 5 --n-flood 5000 --flood-occ 0.08 --seed 0 \
-    --partition lr6 --account pc_als831 --qos lr_normal
+    --n-altlocs 5 --n-flood 5000 --flood-occ 0.08 --seed 0
 ```
 
 **Simple O-atoms** (`generate_simple.py`) — 20 random oxygen atoms, 1 missing,
 fast baseline for encoding experiments:
 ```bash
 ccp4-python generate_simple.py --submit --nsamples 1000 \
-    --outdir data/data_simple_b10 --b-range 10 10 \
-    --partition lr6 --account pc_als831 --qos lr_normal
+    --outdir data/data_simple_b10 --b-range 10 10
 
 # Signed missing-atom occupancy (negative occupancy → negative Fo-Fc peak):
 ccp4-python generate_simple.py --submit --nsamples 1000 \
-    --outdir data/data_simple_negocc --truth-occ-range -1.0 1.0 \
-    --partition lr6 --account pc_als831 --qos lr_normal
+    --outdir data/data_simple_negocc --truth-occ-range -1.0 1.0
 ```
+
+`--submit` sends a Slurm array when `sbatch` is on `PATH` and otherwise runs the
+same tasks locally, as many at once as the cores allow. Add
+`--partition P --account A --qos Q` to override the site settings (below).
 
 Keep ≤1000 samples per directory (Lustre metadata limit).
 
@@ -105,11 +106,11 @@ computed from the calibration line internally).
 ## Training
 
 ```bash
-# Voltron (1 GPU):
+# 1 GPU:
 train.csh outdir=checkpoints_my_run softsign=1 \
     data/data_protein_v4_s0_softsign data/data_simple_b10_softsign
 
-# Lawrencium (4×A40, Distributed Data Parallel (DDP) via torchrun):
+# 4 GPUs on one node (Distributed Data Parallel (DDP) via torchrun):
 train.csh outdir=checkpoints_my_run nGPUs=4 softsign=1 accum_steps=4 \
     data/data_protein_v4_s0_softsign
 ```
@@ -171,11 +172,34 @@ python3 rfactor.py \
 | `generate_protein.py` | Random-protein pipeline (current primary) |
 | `generate_simple.py` | Simple O-atom pipeline (fast encoding experiments) |
 | `generate_1aho.py` | 1AHO-specific jiggle pipeline |
-| `train.csh` / `infer.csh` | tcsh wrappers with cluster defaults |
-| `cluster.sh` | Cluster environment setup (Einsteinium/Lawrencium) |
+| `train.csh` / `pack.csh` / `infer.csh` / `generate.csh` | tcsh wrappers: Slurm if present, else local |
+| `cowcat_site.sh` / `cowcat_site.py` / `cluster.sh` | site settings, local-or-Slurm job launch, PyTorch lookup |
+| `settings.template` | the optional site settings, commented |
+
+## Running locally or on a cluster
+
+Nothing needs configuring. Without Slurm, the wrappers and `--submit` run the
+work on this machine on all cores (`./cowcat_site.sh info` says what was
+chosen). With `sbatch` on `PATH`, they submit to the cluster's default
+partition. PyTorch is taken from the active Python (`python3`), then
+`/programs/pytorch/envs/pt/bin/python`.
+
+To set a partition, account, QOS, node exclusions, GPU type, a PyTorch module or
+a CCP4 setup script, copy `settings.template` to `settings.local` (git-ignored)
+and uncomment what you need; environment variables of the same names, and
+command-line flags, override it.
+
+Static batch scripts (`train.sh`, `_test_pytorch.sh`, `slurm_untangler_1aho.sh`)
+run with `bash` locally or through `./cowcat_site.sh sbatch gpu|cpu script ...`,
+which adds the site's Slurm options.
 
 ## Requirements
 
 - CCP4 (`ccp4-python`, gemmi, refmac5, uniqueify) — data generation only
-- PyTorch ≥ 2.3 — training (`ml/pytorch/2.3.1-py3.11.7-mf` on Lawrencium)
+- PyTorch ≥ 2.3 — training
 - Phenix — `phenix.geometry_minimization` (protein pipeline only)
+- Not in this repository, needed only by some experiment scripts:
+  `reoccupy.awk` (`condense_singlechain.py`, `condense_bb_varconf.py`; they stop
+  with a message naming it), `molprobify_runme.com` (`swapscan_varconf.py`; wE is
+  skipped without it), `add_waters.com` (`generate_protein.py` water-fill rounds;
+  skipped without it). Put them on `PATH` or point the settings at them.
