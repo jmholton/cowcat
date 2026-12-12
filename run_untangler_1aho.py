@@ -2,7 +2,7 @@
 """Run Untangler on 1AHO varconf structure.
 
 Usage:
-    /programs/pytorch/envs/pt/bin/python run_untangler_1aho.py [--pdb 1aho/under20_fitGT48.pdb]
+    python3 run_untangler_1aho.py [--pdb 1aho/under20_fitGT48.pdb]
 
 Input PDB must be single-chain altloc format: protein atoms in chain A with
 altloc letters (A, B, C, ...), waters in chain z.  under20_fitGT48.pdb has 22
@@ -21,13 +21,26 @@ import sys
 import shutil
 import argparse
 from pathlib import Path
+import cowcat_site
 import gemmi
 
 SCRIPT_DIR = Path(__file__).parent.resolve()
 UNTANGLER_DIR = SCRIPT_DIR / 'untangler'
 AHO_DIR = SCRIPT_DIR / '1aho'
 
-PHENIX_BIN = Path('/programs/phenix-2.0-5936/phenix_bin')
+def _phenix_bin():
+    """COWCAT_PHENIX_BIN, else nothing if phenix.refine is already on PATH,
+    else the newest /programs/phenix*/phenix_bin (SBGrid layout)."""
+    v = cowcat_site.setting('COWCAT_PHENIX_BIN')
+    if v:
+        return Path(v)
+    if shutil.which('phenix.refine'):
+        return None
+    found = sorted(Path('/programs').glob('phenix*/phenix_bin'))
+    return found[-1] if found else Path('phenix_bin-not-found')
+
+
+PHENIX_BIN = _phenix_bin()
 
 
 def inject_remark290(src: Path, dst: Path) -> None:
@@ -112,10 +125,13 @@ def main():
             print(f'Reference : {solution_reference}')
 
     # Add phenix to PATH (needed for phenix.refine and geometry scoring scripts)
-    if PHENIX_BIN.exists():
+    if PHENIX_BIN is None:
+        pass
+    elif PHENIX_BIN.exists():
         os.environ['PATH'] = str(PHENIX_BIN) + ':' + os.environ.get('PATH', '')
     else:
-        print(f'WARNING: phenix bin not found at {PHENIX_BIN}', file=sys.stderr)
+        print('WARNING: phenix.refine not on PATH; source Phenix or set COWCAT_PHENIX_BIN',
+              file=sys.stderr)
 
     # Untangler sets UNTANGLER_WORKING_DIRECTORY = os.path.abspath(os.getcwd()) at
     # module import time, so chdir before importing anything from the package.

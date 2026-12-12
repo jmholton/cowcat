@@ -4,7 +4,7 @@ train.py  –  Train the 3D U-Net to reconstruct ground-truth electron density.
 
 Usage (GPU node via SLURM):
     srun --partition=gpu --gres=gpu:1 \\
-        /programs/pytorch/envs/pt/bin/python train.py \\
+        python3 train.py \\
         --data ./data --epochs 100 --batch-size 2
 
 Loss

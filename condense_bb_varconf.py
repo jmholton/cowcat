@@ -19,6 +19,7 @@ import os
 import sys
 sys.stdout.reconfigure(line_buffering=True)
 from pathlib import Path
+import cowcat_site
 
 import explore_1aho_fusion as ef
 import explore_condensation as ec
@@ -26,10 +27,10 @@ from explore_1aho_fusion import parse_conformers, build_varconf_pdb, heavy_atom_
 from explore_condensation import run_weightsnap
 
 # Use refmac5-newhess
-ec.REFMAC5 = Path('/programs/ccp4-8.0/bin/refmac5-newhess')
+ec.REFMAC5 = cowcat_site.refmac5_newhess(ec.REFMAC5)
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-REOCCUPY = Path('/home/jamesh/Develop/reoccupy.awk')
+# reoccupy.awk is not part of this repository: put it on PATH or set COWCAT_REOCCUPY.
 
 
 def normalize_occupancies_via_reoccupy(in_pdb, out_pdb):
@@ -48,7 +49,9 @@ def normalize_occupancies_via_reoccupy(in_pdb, out_pdb):
             f.write(line)
     try:
         with open(out_pdb, 'w') as g:
-            subprocess.run([str(REOCCUPY), str(tmp)], stdout=g, check=True)
+            reoccupy = cowcat_site.require_program(
+                'reoccupy.awk', 'COWCAT_REOCCUPY', why='not part of this repository')
+            subprocess.run([reoccupy, str(tmp)], stdout=g, check=True)
     finally:
         os.unlink(tmp)
 

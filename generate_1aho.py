@@ -29,6 +29,7 @@ sys.stdout = os.fdopen(sys.stdout.fileno(), 'w', 1)   # line-buffered
 import tempfile
 import time
 from pathlib import Path
+import cowcat_site
 
 import numpy as np
 import gemmi
@@ -870,7 +871,7 @@ def submit_slurm_array(nsamples, outdir, pdb, mtz, obs_mtz, shift_scale, n_flood
         '#SBATCH --ntasks=1',
         '#SBATCH --cpus-per-task=1',
         '#SBATCH --mem=4G',
-        f'#SBATCH --partition={partition}',
+        *([f'#SBATCH --partition={partition}'] if partition else []),
     ] + ([f'#SBATCH --time={time}']    if time    else []) \
       + ([f'#SBATCH --account={account}'] if account else []) \
       + ([f'#SBATCH --qos={qos}']         if qos     else []) + [
@@ -894,7 +895,7 @@ def submit_slurm_array(nsamples, outdir, pdb, mtz, obs_mtz, shift_scale, n_flood
     ]
     script.write_text('\n'.join(lines))
     script.chmod(0o755)
-    r = subprocess.run(['sbatch', str(script)], capture_output=True, text=True)
+    r = cowcat_site.submit(script)
     print(r.stdout.strip() or r.stderr.strip())
     print(f'Script: {script}')
 
@@ -967,11 +968,11 @@ def main():
     ap.add_argument('--seed',        type=int,   default=42)
     ap.add_argument('--workers',     type=int,   default=1)
     ap.add_argument('--max-array',   type=int,   default=300)
-    ap.add_argument('--partition',   default='debug')
-    ap.add_argument('--account',     default=None,
-                    help='SLURM account (e.g. pc_als831)')
-    ap.add_argument('--qos',         default=None,
-                    help='SLURM QOS (e.g. lr_normal)')
+    ap.add_argument('--partition',   default=cowcat_site.setting('COWCAT_PARTITION_CPU'))
+    ap.add_argument('--account',     default=cowcat_site.setting('COWCAT_ACCOUNT'),
+                    help='SLURM account (default: COWCAT_ACCOUNT, else none)')
+    ap.add_argument('--qos',         default=cowcat_site.setting('COWCAT_QOS_CPU'),
+                    help='SLURM QOS (default: COWCAT_QOS_CPU, else none)')
     ap.add_argument('--time',        default=None,
                     help='SLURM walltime per task (omitted by default — no limit)')
     ap.add_argument('--k-conformers', type=int, default=DEFAULT_K_CONFORMERS,

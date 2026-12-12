@@ -13,7 +13,7 @@ Predictions are then genuinely out-of-fold; net2 won't learn net1's
 training-set overfit as "low error."
 
 Usage:
-    /programs/pytorch/envs/pt/bin/python pack_with_pred.py \\
+    python3 pack_with_pred.py \\
         --checkpoint checkpoints_protein_v4_4gpu_rc/best.pt \\
         --data data/data_protein_v4_s1000_rawcrossp
 """

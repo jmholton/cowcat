@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+import cowcat_site
 
 import numpy as np
 import gemmi
@@ -31,10 +32,14 @@ from explore_condensation import run_weightsnap
 from condense_bb import build_fobs_calc_only
 
 # Use refmac5-newhess
-ec.REFMAC5 = Path('/programs/ccp4-8.0/bin/refmac5-newhess')
+ec.REFMAC5 = cowcat_site.refmac5_newhess(ec.REFMAC5)
 
-REOCCUPY    = Path('/home/jamesh/Develop/reoccupy.awk')
-OCCSETUP    = Path('/home/jamesh/Develop/refmac_occupancy_setup.com')
+# reoccupy.awk is not part of this repository: put it on PATH or set
+# COWCAT_REOCCUPY.  refmac_occupancy_setup.com ships with this repository.
+OCCSETUP    = Path(cowcat_site.find_program(
+    'refmac_occupancy_setup.com', 'COWCAT_OCCSETUP',
+    [Path(__file__).resolve().parent / 'refmac_occupancy_setup.com'])
+    or Path(__file__).resolve().parent / 'refmac_occupancy_setup.com')
 
 THRESHOLD_SETS = {
     'default':   [(0.6, 2), (0.8, 4), (1.0, 6), (1.5, 8), (2.5, 12), (99, 16)],
@@ -176,11 +181,13 @@ def build_condensed_singlechain(in_pdb, out_pdb, dev_to_nconf, max_k, cys_floor=
 def reoccupy_normalize(in_pdb, out_pdb):
     """Run reoccupy.awk for proper sum=1 per-residue normalization."""
     with open(out_pdb, 'w') as g:
-        subprocess.run([str(REOCCUPY), str(in_pdb)], stdout=g, check=True)
+        reoccupy = cowcat_site.require_program(
+            'reoccupy.awk', 'COWCAT_REOCCUPY', why='not part of this repository')
+        subprocess.run([reoccupy, str(in_pdb)], stdout=g, check=True)
 
 
 def generate_occ_groups_from_script(pdb_path):
-    """Run ~/Develop/refmac_occupancy_setup.com to generate refmac occ-group keywords.
+    """Run refmac_occupancy_setup.com to generate refmac occ-group keywords.
     Returns the keyword block as bytes ready to append to refmac kw input.
     """
     import tempfile

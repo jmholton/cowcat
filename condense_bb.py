@@ -9,7 +9,7 @@ this backbone-only model as the data, then for each k in K_LEVELS:
 Goal: find smallest k that achieves R ≤ 3% against backbone-only Fc data.
 
 Usage:
-  ccp4-python condense_bb.py --submit [--partition lr6 --account pc_als831 --qos lr_normal]
+  ccp4-python condense_bb.py --submit [--partition P --account A --qos Q]
   ccp4-python condense_bb.py --collect
   ccp4-python condense_bb.py --max-k 8 --fobs-mtz outdir/fobs.mtz   # worker
 """
@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+import cowcat_site
 
 import gemmi
 import numpy as np
@@ -33,7 +34,7 @@ import explore_condensation
 from explore_condensation import run_weightsnap, K_LEVELS, collect
 
 # Use refmac5-newhess for this sweep
-explore_condensation.REFMAC5 = Path('/programs/ccp4-8.0/bin/refmac5-newhess')
+explore_condensation.REFMAC5 = cowcat_site.refmac5_newhess(explore_condensation.REFMAC5)
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_PDB    = Path('1aho/gt48.pdb')
@@ -187,7 +188,7 @@ def submit(gt48_pdb, refme_path, outdir, partition, account=None, qos=None):
             '#SBATCH --ntasks=1',
             '#SBATCH --cpus-per-task=1',
             '#SBATCH --mem=8G',
-            f'#SBATCH --partition={partition}',
+            *([f'#SBATCH --partition={partition}'] if partition else []),
         ]
         if account:
             lines.append(f'#SBATCH --account={account}')
@@ -207,7 +208,7 @@ def submit(gt48_pdb, refme_path, outdir, partition, account=None, qos=None):
         ]
         script.write_text('\n'.join(lines))
         script.chmod(0o755)
-        r = subprocess.run(['sbatch', str(script)], capture_output=True, text=True)
+        r = cowcat_site.submit(script)
         print(f'  k={max_k}: {r.stdout.strip() or r.stderr.strip()}')
 
 
@@ -221,9 +222,9 @@ def main():
     ap.add_argument('--refme',    default=str(DEFAULT_REFME),
                     help='MTZ providing FreeR_flag (default: 1aho/refme_minRfree.mtz)')
     ap.add_argument('--outdir',   default=str(DEFAULT_OUTDIR))
-    ap.add_argument('--partition', default='lr6')
-    ap.add_argument('--account')
-    ap.add_argument('--qos')
+    ap.add_argument('--partition', default=cowcat_site.setting('COWCAT_PARTITION_CPU'))
+    ap.add_argument('--account', default=cowcat_site.setting('COWCAT_ACCOUNT'))
+    ap.add_argument('--qos', default=cowcat_site.setting('COWCAT_QOS_CPU'))
     # Worker args
     ap.add_argument('--max-k',    type=int, help='Run single k level (worker mode)')
     ap.add_argument('--bb-pdb',   help='Pre-built backbone PDB (worker mode)')

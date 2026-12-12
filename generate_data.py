@@ -35,6 +35,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+import cowcat_site
 
 import gemmi
 import numpy as np
@@ -1251,18 +1252,18 @@ def _sbatch_array(script_path, outdir_abs, pending, partition, max_array,
     ]
 
     with tempfile.NamedTemporaryFile(mode='w', suffix='.sh', delete=False,
-                                     prefix='cnn_gen_', dir='/tmp') as f:
+                                     prefix='cnn_gen_') as f:
         f.write('\n'.join(lines) + '\n')
         script_file = f.name
 
     try:
-        result = subprocess.run(
-            ['sbatch', f'--array={array_spec}', script_file],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        )
+        result = cowcat_site.submit(script_file, [f'--array={array_spec}'])
+        if not cowcat_site.use_slurm():
+            log.info('%s', result.stdout)
+            return 'local'
         if result.returncode != 0:
-            sys.exit('sbatch failed:\n' + result.stderr.decode(errors='replace'))
-        return result.stdout.decode().strip().split()[-1]
+            sys.exit('sbatch failed:\n' + result.stderr)
+        return result.stdout.strip().split()[-1]
     finally:
         os.unlink(script_file)
 
@@ -1301,7 +1302,7 @@ def main():
                         help='Number of training samples to generate (default: 10)')
     parser.add_argument('--outdir',      default='./data',
                         help='Root output directory (default: ./data)')
-    parser.add_argument('--partition',   default=None,
+    parser.add_argument('--partition',   default=cowcat_site.setting('COWCAT_PARTITION_CPU'),
                         help='SLURM partition for sbatch array jobs')
     parser.add_argument('--max-array',   type=int, default=0,
                         help='Max simultaneous array tasks (0 = unlimited, default: 0)')
@@ -1437,7 +1438,8 @@ def main():
     )
     log.info('Submitted SLURM array job %s  (%d tasks)', job_id, len(pending))
 
-    _wait_for_job(job_id, len(pending))
+    if job_id != 'local':
+        _wait_for_job(job_id, len(pending))
 
     # NFS async: the compute nodes' kernel writeback may still be in-flight
     # after the job exits squeue.  Poll until all metadata.json files appear

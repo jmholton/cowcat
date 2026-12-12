@@ -14,7 +14,9 @@ Usage:
     ccp4-python generate_simple.py --nsamples 500 --outdir data/data_simple_n500
     ccp4-python generate_simple.py --submit --nsamples 1000 --seed 0 \\
         --outdir data/data_simple_s0 \\
-        --partition lr6 --account pc_als831 --qos lr_normal
+        [--partition P --account A --qos Q]
+    (without Slurm, --submit runs the tasks locally; partition/account/QOS
+     default to COWCAT_PARTITION_CPU/COWCAT_ACCOUNT/COWCAT_QOS_CPU, see settings.template)
 """
 
 import argparse
@@ -26,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+import cowcat_site
 
 import gemmi
 import numpy as np
@@ -847,7 +850,7 @@ def submit(args):
         lines = [
             '#!/bin/bash',
             f'#SBATCH --job-name=simple_{outdir.name}',
-            f'#SBATCH --partition={args.partition}',
+            *([f'#SBATCH --partition={args.partition}'] if args.partition else []),
             '#SBATCH --ntasks=1',
             f'#SBATCH --array=0-{arr_size}',
             f'#SBATCH --output={log}',
@@ -864,7 +867,7 @@ def submit(args):
             f' --outdir {outdir} --seed {seed} {task_flags}',
         ]
         sh.write_text('\n'.join(lines) + '\n')
-        r = subprocess.run(['sbatch', str(sh)], capture_output=True, text=True)
+        r = cowcat_site.submit(sh)
         print(f'  Batch {b} (samples {batch_start}–{batch_end}): '
               f'{r.stdout.strip() or r.stderr.strip()}')
 
@@ -884,9 +887,9 @@ def main():
                     help='SLURM array task: generate sample_idx=TASK')
     ap.add_argument('--start',       type=int, default=0,
                     help='Starting sample index for sequential / batch submission (default: 0)')
-    ap.add_argument('--partition',   default='lr6')
-    ap.add_argument('--account',     default='pc_als831')
-    ap.add_argument('--qos',         default='lr_normal')
+    ap.add_argument('--partition',   default=cowcat_site.setting('COWCAT_PARTITION_CPU'))
+    ap.add_argument('--account',     default=cowcat_site.setting('COWCAT_ACCOUNT'))
+    ap.add_argument('--qos',         default=cowcat_site.setting('COWCAT_QOS_CPU'))
     ap.add_argument('--max-array',   type=int, default=MAX_ARRAY,
                     help=f'Max SLURM array size per batch (default: {MAX_ARRAY})')
 

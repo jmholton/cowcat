@@ -3,7 +3,7 @@
 infer.py — Run the trained UNet3D on CCP4 map files and write a predicted map.
 
 Usage:
-    /programs/pytorch/envs/pt/bin/python infer.py \
+    python3 infer.py \
         --checkpoint checkpoints_protein_occ25_scratch/best.pt \
         --2fofc 2fofc.map --fofc fofc.map --fc fc.map \
         --output predicted.map

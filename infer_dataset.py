@@ -6,7 +6,7 @@ Writes predicted_diff.map and predicted_uncertainty.map into each sample dir.
 Prints a calibration summary: how well predicted sigma correlates with actual error.
 
 Usage:
-    /programs/pytorch/envs/pt/bin/python infer_dataset.py \
+    python3 infer_dataset.py \
         --checkpoint checkpoints_diff_n1del/best.pt \
         --data data_n10_N1del_hydr_n1000 \
         [--split val|train|all]  (default: val)

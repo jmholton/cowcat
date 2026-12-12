@@ -7,7 +7,7 @@ Runs a weight-snap refinement schedule for each k in K_LEVELS:
 
 Usage:
   # Build fobs.mtz once, then submit one SLURM job per k:
-  ccp4-python explore_condensation.py --submit [--partition debug]
+  ccp4-python explore_condensation.py --submit [--partition P]
 
   # Collect results after all jobs finish:
   ccp4-python explore_condensation.py --collect
@@ -25,6 +25,7 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+import cowcat_site
 
 import numpy as np
 
@@ -167,7 +168,7 @@ def submit(pdb_path, refme_path, outdir, partition, account=None, qos=None):
             '#SBATCH --ntasks=1',
             '#SBATCH --cpus-per-task=1',
             '#SBATCH --mem=8G',
-            f'#SBATCH --partition={partition}',
+            *([f'#SBATCH --partition={partition}'] if partition else []),
         ]
         if account:
             lines.append(f'#SBATCH --account={account}')
@@ -187,7 +188,7 @@ def submit(pdb_path, refme_path, outdir, partition, account=None, qos=None):
         ]
         script.write_text('\n'.join(lines))
         script.chmod(0o755)
-        r = subprocess.run(['sbatch', str(script)], capture_output=True, text=True)
+        r = cowcat_site.submit(script)
         print(f'  k={max_k}: {r.stdout.strip() or r.stderr.strip()}')
 
 
@@ -228,9 +229,9 @@ def main():
     ap.add_argument('--pdb',       default=str(DEFAULT_PDB))
     ap.add_argument('--mtz',       default=str(DEFAULT_MTZ))
     ap.add_argument('--outdir',    default='1aho/explore_condensation')
-    ap.add_argument('--partition', default='debug')
-    ap.add_argument('--account')
-    ap.add_argument('--qos')
+    ap.add_argument('--partition', default=cowcat_site.setting('COWCAT_PARTITION_CPU'))
+    ap.add_argument('--account', default=cowcat_site.setting('COWCAT_ACCOUNT'))
+    ap.add_argument('--qos', default=cowcat_site.setting('COWCAT_QOS_CPU'))
     # Worker args
     ap.add_argument('--max-k',    type=int, help='Run single k level (worker mode)')
     ap.add_argument('--fobs-mtz', help='Pre-built fobs MTZ (worker mode)')

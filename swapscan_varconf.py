@@ -21,7 +21,7 @@ Workflow:
       --outdir 1aho/swapscan_opt1 \\
       --move-types sc,pep,o,ss \\
       --ncyc 50 \\
-      --partition lr6 --account pc_als831 --qos lr_normal
+      [--partition P --account A --qos Q]
 
   # Run single task (called by SLURM):
   ccp4-python swapscan_varconf.py --task N --outdir 1aho/swapscan_opt1
@@ -40,6 +40,7 @@ import sys
 import tempfile
 from itertools import combinations
 from pathlib import Path
+import cowcat_site
 
 os.makedirs(os.environ.get('CCP4_SCR', '/tmp'), exist_ok=True)
 
@@ -241,11 +242,14 @@ def make_swap_pdb(base_atoms, idx, swaps):
 
 # ── Metrics ───────────────────────────────────────────────────────────────────
 
-MOLPROBIFY = Path.home() / 'Develop' / 'molprobify_runme.com'
+# Not part of this repository: set COWCAT_MOLPROBIFY or put it on PATH;
+# without it wE is None (as with --no-molprobify).
+_mp = cowcat_site.find_program('molprobify_runme.com', 'COWCAT_MOLPROBIFY')
+MOLPROBIFY = Path(_mp) if _mp else None
 
 def run_molprobity(pdb_path, tdir):
     """Run molprobify_runme.com on pdb_path (absolute), return wE float or None."""
-    if not MOLPROBIFY.exists():
+    if MOLPROBIFY is None or not MOLPROBIFY.exists():
         return None
     try:
         proc = subprocess.run(
@@ -742,7 +746,7 @@ def submit(outdir, base_pdb, fobs_mtz, truth_mtz, move_types,
         log   = outdir_abs / f'slurm_b{b}_%a.out'
         lines = ['#!/bin/bash',
                  f'#SBATCH --job-name=swapscan',
-                 f'#SBATCH --partition={partition}',
+                 *([f'#SBATCH --partition={partition}'] if partition else []),
                  f'#SBATCH --ntasks=1',
                  f'#SBATCH --array=0-{batch_size - 1}',
                  f'#SBATCH --output={log}',
@@ -756,7 +760,7 @@ def submit(outdir, base_pdb, fobs_mtz, truth_mtz, move_types,
                   f'cd {SCRIPT_DIR}',
                   f'ccp4-python {script} --task $(( {start} + $SLURM_ARRAY_TASK_ID )) --outdir {outdir_abs}{no_mp_flag}']
         sh.write_text('\n'.join(lines) + '\n')
-        r = subprocess.run(['sbatch', str(sh)], capture_output=True, text=True)
+        r = cowcat_site.submit(sh)
         print(f'  Batch {b} (trials {start}–{end}): {r.stdout.strip() or r.stderr.strip()}')
 
 
@@ -792,7 +796,7 @@ def rescore_submit(outdir, partition, account, qos):
         log   = outdir / f'slurm_rescore_b{b}_%a.out'
         lines = ['#!/bin/bash',
                  '#SBATCH --job-name=rescore',
-                 f'#SBATCH --partition={partition}',
+                 *([f'#SBATCH --partition={partition}'] if partition else []),
                  '#SBATCH --ntasks=1',
                  f'#SBATCH --array={start}-{end}',
                  f'#SBATCH --output={log}',
@@ -805,7 +809,7 @@ def rescore_submit(outdir, partition, account, qos):
                   f'cd {SCRIPT_DIR}',
                   f'ccp4-python {script} --rescore-task $SLURM_ARRAY_TASK_ID --outdir {outdir}']
         sh.write_text('\n'.join(lines) + '\n')
-        r = subprocess.run(['sbatch', str(sh)], capture_output=True, text=True)
+        r = cowcat_site.submit(sh)
         print(f'  Batch {b} (trials {start}–{end}): {r.stdout.strip() or r.stderr.strip()}')
 
 
@@ -905,7 +909,7 @@ def targeted_submit(outdir, partition, account, qos):
     log        = outdir / 'slurm_%a.out'
     lines = ['#!/bin/bash',
              '#SBATCH --job-name=targeted',
-             f'#SBATCH --partition={partition}',
+             *([f'#SBATCH --partition={partition}'] if partition else []),
              '#SBATCH --ntasks=1',
              f'#SBATCH --array=0-{n-1}',
              f'#SBATCH --output={log}',
@@ -918,7 +922,7 @@ def targeted_submit(outdir, partition, account, qos):
               f'cd {SCRIPT_DIR}',
               f'ccp4-python {script} --task $SLURM_ARRAY_TASK_ID --outdir {outdir}']
     sh.write_text('\n'.join(lines) + '\n')
-    r = subprocess.run(['sbatch', str(sh)], capture_output=True, text=True)
+    r = cowcat_site.submit(sh)
     print(f'Submitted: {r.stdout.strip() or r.stderr.strip()}')
 
 
@@ -1024,7 +1028,7 @@ def geo_submit(outdir, base_pdb, fobs_mtz, truth_mtz, move_types,
         log   = outdir_abs / f'slurm_b{b}_%a.out'
         lines = ['#!/bin/bash',
                  '#SBATCH --job-name=geo_scan',
-                 f'#SBATCH --partition={partition}',
+                 *([f'#SBATCH --partition={partition}'] if partition else []),
                  '#SBATCH --ntasks=1',
                  f'#SBATCH --array=0-{batch_size - 1}',
                  f'#SBATCH --output={log}',
@@ -1037,7 +1041,7 @@ def geo_submit(outdir, base_pdb, fobs_mtz, truth_mtz, move_types,
                   f'cd {SCRIPT_DIR}',
                   f'ccp4-python {script} --task $(( {start} + $SLURM_ARRAY_TASK_ID )) --outdir {outdir_abs}']
         sh.write_text('\n'.join(lines) + '\n')
-        r = subprocess.run(['sbatch', str(sh)], capture_output=True, text=True)
+        r = cowcat_site.submit(sh)
         print(f'  Batch {b} (trials {start}–{end}): {r.stdout.strip() or r.stderr.strip()}')
 
 
@@ -1054,9 +1058,10 @@ def main():
                     help='Comma-separated list of move types: sc,pep,o,ss')
     ap.add_argument('--ncyc',        type=int,   default=50)
     ap.add_argument('--weight',      type=float, default=0.5)
-    ap.add_argument('--partition',   default='refmac')
-    ap.add_argument('--account',     default=None)
-    ap.add_argument('--qos',         default=None)
+    ap.add_argument('--partition',   default=cowcat_site.setting('COWCAT_PARTITION_REFMAC')
+                                         or cowcat_site.setting('COWCAT_PARTITION_CPU'))
+    ap.add_argument('--account',     default=cowcat_site.setting('COWCAT_ACCOUNT'))
+    ap.add_argument('--qos',         default=cowcat_site.setting('COWCAT_QOS_CPU'))
     ap.add_argument('--spr',         type=float, default=1.0,
                     help='Swaps per residue per trial (default 1.0)')
     ap.add_argument('--sweep-spr',   default=None,

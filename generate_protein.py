@@ -50,6 +50,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+import cowcat_site
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 
 import gemmi
@@ -2872,6 +2873,10 @@ def step9_refmac(tmpdir, ncyc_per_round=(20, 40), refine_occ=(False, True),
                   f'≤ {water_peak_threshold:.1f}σ threshold')
             break
         # add_waters.com  <distance>  <pdb>  <mtz>   →  new.pdb
+        if shutil.which('add_waters.com') is None:
+            print('    water-fill skipped: add_waters.com not found on PATH '
+                  '(not part of this repository)')
+            break
         aw = subprocess.run(
             ['add_waters.com', '0.8A', 'refmacout.pdb', 'refmacout.mtz'],
             cwd=str(tmpdir),
@@ -3476,6 +3481,7 @@ def submit_slurm_array(nsamples, outdir, n_residues, n_waters, n_flood=0,
     _cell = cell if cell is not None else (40.0, 40.0, 40.0)
     cell_line      = f'    --cell {_cell[0]} {_cell[1]} {_cell[2]} \\\n'
     dmin_line      = f'    --dmin {dmin} \\\n'
+    partition_line = f'#SBATCH --partition={partition}\n' if partition          else ''
     account_line   = f'#SBATCH --account={account}\n'    if account              else ''
     qos_line       = f'#SBATCH --qos={qos}\n'            if qos                  else ''
     exclude_line   = f'#SBATCH --exclude={exclude_nodes}\n' if exclude_nodes     else ''
@@ -3488,8 +3494,7 @@ def submit_slurm_array(nsamples, outdir, n_residues, n_waters, n_flood=0,
     script_text = f"""\
 #!/bin/bash
 #SBATCH --job-name=prot_data
-#SBATCH --partition={partition}
-{account_line}{qos_line}{exclude_line}#SBATCH --array=0-{nsamples-1}%{max_array}
+{partition_line}{account_line}{qos_line}{exclude_line}#SBATCH --array=0-{nsamples-1}%{max_array}
 #SBATCH --output={outdir}/logs/%A_%a.log
 #SBATCH --error={outdir}/logs/%A_%a.log
 #SBATCH --cpus-per-task={cpus_per_task}
@@ -3515,8 +3520,7 @@ mkdir -p "${{CCP4_SCR:-/tmp}}"
     # Pre-create logs dir so SLURM can open the log files before the script body runs
     (outdir / 'logs').mkdir(parents=True, exist_ok=True)
 
-    result = subprocess.run(['sbatch', str(script)],
-                            capture_output=True, text=True)
+    result = cowcat_site.submit(script)
     print(result.stdout.strip())
     if result.returncode != 0:
         print(result.stderr.strip(), file=sys.stderr)
@@ -3543,13 +3547,13 @@ def main():
     parser.add_argument('--sample-id',  type=int, default=None,
                         help='Run a single sample (for SLURM array jobs)')
     parser.add_argument('--submit',     action='store_true',
-                        help='Submit a SLURM array job instead of running locally')
-    parser.add_argument('--partition',  default='debug',
-                        help='SLURM partition (default: debug)')
-    parser.add_argument('--account',    default=None,
-                        help='SLURM account (e.g. pc_als831)')
-    parser.add_argument('--qos',        default=None,
-                        help='SLURM QOS (e.g. lr_normal)')
+                        help='Submit a SLURM array job (runs the array locally if there is no Slurm)')
+    parser.add_argument('--partition',  default=cowcat_site.setting('COWCAT_PARTITION_CPU'),
+                        help='SLURM partition (default: COWCAT_PARTITION_CPU, else the cluster default)')
+    parser.add_argument('--account',    default=cowcat_site.setting('COWCAT_ACCOUNT'),
+                        help='SLURM account (default: COWCAT_ACCOUNT, else none)')
+    parser.add_argument('--qos',        default=cowcat_site.setting('COWCAT_QOS_CPU'),
+                        help='SLURM QOS (default: COWCAT_QOS_CPU, else none)')
     parser.add_argument('--time',       default='00:15:00',
                         help='SLURM walltime per task (default: 00:15:00)')
     parser.add_argument('--max-array',  type=int, default=300,
@@ -3605,7 +3609,7 @@ def main():
                              'instead of the default 2×NCYC=20 + water rounds; '
                              'faster data generation at lower model quality')
     parser.add_argument('--exclude-nodes',  default=None,
-                        help='SLURM --exclude= node list (e.g. "voltron,graphics2" '
+                        help='SLURM --exclude= node list (e.g. "gpunode1,gpunode2" '
                              'to keep CPU jobs off GPU nodes)')
     parser.add_argument('--seed',       type=int, default=None,
                         help='Fixed RNG seed (overrides sample-id as seed); '
