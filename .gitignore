@@ -83,3 +83,6 @@ wE_scores.txt
 
 # data symlink (points to cluster data path)
 /data
+
+# Site settings (copy settings.template)
+settings.local

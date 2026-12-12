@@ -1,0 +1,59 @@
+# settings.template -- optional site settings for cowcat.
+#
+# Nothing here is required: with no settings, jobs run locally on all cores
+# (Slurm is used automatically when `sbatch` is on PATH, with the cluster's
+# default partition), programs come from PATH, and PyTorch comes from the active
+# Python (then /programs/pytorch/envs/pt/bin/python).
+#
+# To use: cp settings.template settings.local, then uncomment what you need.
+# settings.local is git-ignored.  It is read with /bin/sh by cluster.sh (the
+# shell wrappers) and cowcat_site.py (the Python scripts).  Use the
+# ': "${VAR:=value}"' form so that an environment variable of the same name
+# still wins.  Command-line flags (--partition, --account, ...) win over both.
+# Check the result with:  ./cowcat_site.sh info
+
+# auto (Slurm if sbatch is found), slurm, or local
+# : "${COWCAT_CLUSTER:=auto}"
+
+# cores to use when running locally (default: nproc)
+# : "${COWCAT_NCPU:=8}"
+
+# Slurm partitions: CPU jobs, GPU jobs (train/infer), and refmac-heavy arrays
+# (generate.csh, swapscan_varconf.py; defaults to the CPU partition)
+# : "${COWCAT_PARTITION_CPU:=cpu}"
+# : "${COWCAT_PARTITION_GPU:=gpu}"
+# : "${COWCAT_PARTITION_REFMAC:=cpu}"
+
+# Slurm account and QOS
+# : "${COWCAT_ACCOUNT:=my_account}"
+# : "${COWCAT_QOS_CPU:=normal}"
+# : "${COWCAT_QOS_GPU:=normal}"
+
+# nodes to keep CPU jobs off (pack.csh), e.g. your GPU nodes
+# : "${COWCAT_EXCLUDE:=gpunode1,gpunode2}"
+
+# GPU type for --gres=gpu:TYPE:N, and the minimum CPUs a GPU job must request
+# : "${COWCAT_GPU_TYPE:=A40}"
+# : "${COWCAT_CPUS_GPU:=16}"
+
+# any other sbatch flags, added to every submission from the shell wrappers
+# : "${COWCAT_SBATCH_EXTRA:=--mail-type=FAIL}"
+
+# Python with PyTorch, if the active Python does not have it
+# : "${COWCAT_PYTHON:=/opt/conda/envs/torch/bin/python}"
+
+# environment modules for PyTorch on a cluster (used by train.sh, _test_pytorch.sh)
+# : "${COWCAT_MODULEPATH:=/path/to/modulefiles}"
+# : "${COWCAT_PYTORCH_MODULES:=pytorch/2.3.1}"
+
+# CCP4 setup script, sourced by batch jobs that need CCP4 (make_varconf_sweep.py)
+# : "${COWCAT_CCP4_SETUP:=/opt/ccp4-9/bin/ccp4.setup-sh}"
+
+# helper programs that are not in this repository (see README.md)
+# : "${COWCAT_REOCCUPY:=/path/to/reoccupy.awk}"
+# : "${COWCAT_MOLPROBIFY:=/path/to/molprobify_runme.com}"
+# a refmac5 build to use for the condensation scripts (default: refmac5-newhess
+# on PATH or in /programs/ccp4-8.0/bin, else refmac5)
+# : "${COWCAT_REFMAC5_NEWHESS:=/path/to/refmac5-newhess}"
+# Phenix bin directory to put first on PATH for run_untangler_1aho.py
+# : "${COWCAT_PHENIX_BIN:=/path/to/phenix/phenix_bin}"
