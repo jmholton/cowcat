@@ -74,9 +74,12 @@ if ("$mobius" == "1")           set extra = "$extra --mobius"
 if ("$softsign" == "1")         set extra = "$extra --softsign"
 if ("$bn" == "1")               set extra = "$extra --bn"
 
-sbatch --partition=gpu --gres=gpu:$nGPUs --ntasks=1 --cpus-per-task=8 \
-    --job-name=train_$name \
-    --output=slurm-%j.out \
-    --wrap="/programs/pytorch/envs/pt/bin/torchrun --nproc_per_node=$nGPUs train.py --data $data --outdir $outdir --epochs $epochs --batch-size 1 --lr $lr --alpha $alpha --base-features $base_features --accum-steps $accum_steps $extra"
+# Slurm if present (partition/account/GPU type from settings.local, see
+# settings.template), otherwise run here in the foreground.
+set here = `dirname $0`
+set torchrun = ( `sh $here/cowcat_site.sh torchrun` )
+sh $here/cowcat_site.sh run gpu --gpus $nGPUs --cpus 8 \
+    --name train_$name --output slurm-%j.out -- \
+    $torchrun --nproc_per_node=$nGPUs train.py --data $data --outdir $outdir --epochs $epochs --batch-size 1 --lr $lr --alpha $alpha --base-features $base_features --accum-steps $accum_steps $extra
 
 

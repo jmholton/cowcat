@@ -23,9 +23,10 @@
 #   ncyc           = 10
 #   k_conformers   = 32
 #   seed           = 0
-#   partition      = debug
-#   account        = ""      (e.g. pc_als831)
-#   qos            = ""      (e.g. lr_normal)
+#   partition      = ""      (COWCAT_PARTITION_REFMAC, else generate_1aho.py's default:
+#                              COWCAT_PARTITION_CPU, else the cluster default)
+#   account        = ""      (else COWCAT_ACCOUNT; see settings.template)
+#   qos            = ""      (else COWCAT_QOS_CPU)
 #   max_array      = 300
 #
 # Examples:
@@ -35,8 +36,8 @@
 #   # zero jiggle, zero swaps, measure flood-water contribution only
 #   generate_1aho.csh outdir=data/data_1aho_flood10 nsamples=10 shift_scale=0
 #
-#   # Lawrencium
-#   generate_1aho.csh outdir=data/data_1aho_s0 partition=lr6 account=pc_als831 qos=lr_normal
+#   # explicit Slurm options (without Slurm the samples are generated locally)
+#   generate_1aho.csh outdir=data/data_1aho_s0 partition=cpu account=my_account qos=normal
 
 set outdir        = ""
 set nsamples      = 1000
@@ -58,7 +59,8 @@ set flood_rfree_target = ""   # "" = use hardcoded FLOOD_LINE_K; set e.g. 0.11 t
 set ncyc          = 10
 set k_conformers  = 32
 set seed          = 0
-set partition     = refmac
+set here          = `dirname $0`
+set partition     = `sh $here/cowcat_site.sh get COWCAT_PARTITION_REFMAC`
 set account       = ""
 set qos           = ""
 set max_array     = 300
@@ -105,6 +107,7 @@ endif
 
 # ── build account/qos args ────────────────────────────────────────────────────
 set cluster_args = ""
+if ( "$partition" != "" ) set cluster_args = "$cluster_args --partition $partition"
 if ( "$account" != "" ) set cluster_args = "$cluster_args --account $account"
 if ( "$qos"     != "" ) set cluster_args = "$cluster_args --qos $qos"
 
@@ -132,7 +135,6 @@ ccp4-python generate_1aho.py --submit \
     --ncyc $ncyc \
     --k-conformers $k_conformers \
     --seed $seed \
-    --partition $partition \
     --max-array $max_array \
     $cluster_args
 

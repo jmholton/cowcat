@@ -1,7 +1,7 @@
 #!/bin/tcsh -f
 # infer.csh -- run the inference gamut on one checkpoint.
 #
-# Three tests, each run via `srun --partition=gpu --gres=gpu:1`:
+# Three tests, each run via `srun --gres=gpu:1` when Slurm is present, else locally:
 #   1. v4 protein sample  -- infer.py + rfactor.py vs refmacout.mtz
 #   2. b10 simple sample  -- infer.py only (no MTZ in simple pipeline)
 #   3. real 1aho data     -- infer.py + rfactor.py vs refmacout_minRfree.mtz
@@ -71,8 +71,11 @@ if ( "$tag" == "" ) then
     set tag = `dirname $checkpoint | xargs basename`
 endif
 
-set PYTHON = /programs/pytorch/envs/pt/bin/python
-set SRUN   = "srun --partition=gpu --gres=gpu:1 --ntasks=1 --cpus-per-task=4"
+# Each step runs under srun on a GPU node if Slurm is present (GPU partition
+# from settings.local, see settings.template), otherwise here.
+set here   = `dirname $0`
+set PYTHON = `sh $here/cowcat_site.sh python`
+set SRUN   = "sh $here/cowcat_site.sh run gpu --wait --gpus 1 --cpus 4 --"
 
 set infer_extra = ""
 if ( "$crossp_raw" == "1" )       set infer_extra = "$infer_extra --crossp-raw"

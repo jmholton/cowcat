@@ -4,11 +4,10 @@
 #
 # Usage: ./untangle_1aho.sh [--pdb 1aho/varconf_opt6.pdb] [--mtz 1aho/refme_minRfree.mtz]
 #
-# On original cluster:
-#   source /global/home/groups-sw/ac_als831/ccp4-X/bin/ccp4.setup-sh
-#   ./untangle_1aho.sh
+# Source your CCP4 setup first (ccp4.setup-csh).  The Python is the active one
+# if it has torch, else /programs/pytorch, else $COWCAT_PYTHON (settings.template).
 
 set SCRIPT_DIR = `dirname $0`
-set PYTORCH_PYTHON = /programs/pytorch/envs/pt/bin/python
+set PYTORCH_PYTHON = `sh $SCRIPT_DIR/cowcat_site.sh python`
 
-$PYTORCH_PYTHON $SCRIPT_DIR/run_untangler_1aho.py $argv
+$PYTORCH_PYTHON $SCRIPT_DIR/run_untangler_1aho.py $argv:q

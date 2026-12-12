@@ -31,9 +31,11 @@ else
 endif
 
 mkdir -p $outdir
-sbatch --partition=debug --ntasks=1 --cpus-per-task=8 \
-    --exclude=voltron,graphics2 \
-    --job-name=pack_$name \
-    --output=$outdir/pack_%j.log \
-    --wrap="/programs/pytorch/envs/pt/bin/python pack.py --data $data --outdir $outdir $extra_flags --workers 8 --force"
+# Slurm if present (CPU partition and COWCAT_EXCLUDE from settings.local, see
+# settings.template), otherwise run here in the foreground.
+set here = `dirname $0`
+set python = `sh $here/cowcat_site.sh python`
+sh $here/cowcat_site.sh run cpu --cpus 8 \
+    --name pack_$name --output $outdir/pack_%j.log -- \
+    $python pack.py --data $data --outdir $outdir $extra_flags --workers 8 --force
 
