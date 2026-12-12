@@ -8,8 +8,14 @@
 #SBATCH --output=slurm-pytorch-test.out
 #
 # Check that PyTorch loads and sees a GPU.
-#   bash _test_pytorch.sh                                  # here
-#   ./cowcat_site.sh sbatch gpu --gpus 1 _test_pytorch.sh  # on a Slurm GPU node
+#   ./_test_pytorch.sh    # on a Slurm GPU node with the site settings, or here if no Slurm
+
+# Run directly (./SCRIPT or bash SCRIPT): submit to Slurm with the site settings if Slurm is
+# here, otherwise run locally.  Inside a Slurm job (or COWCAT_NO_SUBMIT=1) just run.
+if [ -z "${SLURM_JOB_ID:-}" ] && [ -z "${COWCAT_NO_SUBMIT:-}" ]; then
+    cd "$(dirname "$0")"
+    COWCAT_NO_SUBMIT=1 exec sh ./cowcat_site.sh sbatch gpu --gpus 1 "$(basename "$0")" "$@"
+fi
 
 cd "${SLURM_SUBMIT_DIR:-$(dirname "$0")}"
 source ./cluster.sh

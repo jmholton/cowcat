@@ -23,6 +23,8 @@
 # : "${COWCAT_PARTITION_CPU:=cpu}"
 # : "${COWCAT_PARTITION_GPU:=gpu}"
 # : "${COWCAT_PARTITION_REFMAC:=cpu}"
+# partition for slurm_untangler_1aho.sh (one 100-CPU job; defaults to the CPU partition)
+# : "${COWCAT_PARTITION_UNTANGLER:=bigmem}"
 
 # Slurm account and QOS
 # : "${COWCAT_ACCOUNT:=my_account}"

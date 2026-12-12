@@ -9,10 +9,18 @@
 #
 # Train on one node, all its visible GPUs, without torchrun.
 #
-#   ./cowcat_site.sh sbatch gpu --gpus 2 train.sh --data DIR --outdir checkpoints_x
-#       submits with the partition/account/QOS/GPU type from settings.local
-#       (see settings.template); without Slurm it just runs here.
-#   sbatch train.sh ...  or  bash train.sh ...  also work.
+#   ./train.sh --data DIR --outdir checkpoints_x
+#       submits itself (2 GPUs) with the partition/account/QOS/GPU type from
+#       settings.local (see settings.template); without Slurm it just runs here.
+#   A bare "sbatch train.sh" also works but gets only the #SBATCH lines below,
+#   i.e. the cluster's default partition and no account.
+
+# Run directly (./SCRIPT or bash SCRIPT): submit to Slurm with the site settings if Slurm is
+# here, otherwise run locally.  Inside a Slurm job (or COWCAT_NO_SUBMIT=1) just run.
+if [ -z "${SLURM_JOB_ID:-}" ] && [ -z "${COWCAT_NO_SUBMIT:-}" ]; then
+    cd "$(dirname "$0")"
+    COWCAT_NO_SUBMIT=1 exec sh ./cowcat_site.sh sbatch gpu --gpus 2 "$(basename "$0")" "$@"
+fi
 
 cd "${SLURM_SUBMIT_DIR:-$(dirname "$0")}"
 source ./cluster.sh

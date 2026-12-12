@@ -3564,7 +3564,7 @@ def main():
                         help='Fixed occupancy for flood waters (default: random 0.1-0.8)')
     parser.add_argument('--vary-flood', action='store_true', default=False,
                         help='Per-sample: draw n_flood ~ LogUniform(%d,%d), '
-                             'set occ=%.2f/sqrt(n_flood) for Rfree~11%%' %
+                             'set occ=%.2f/sqrt(n_flood) for Rfree~11%%%%' %
                              (FLOOD_NF_MIN, FLOOD_NF_MAX, FLOOD_LINE_K))
     parser.add_argument('--flood-avoid-fullocc', action='store_true', default=True,
                         help='Flood waters avoid full-occ atoms (default True)')
